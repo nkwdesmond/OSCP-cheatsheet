@@ -1019,7 +1019,7 @@ lab</textarea>
           { prefix: "snmpbrute to find community string", template: "python snmpbrute.py -t {target} -f /usr/share/wordlists/seclists/Discovery/SNMP/snmp.txt | tee snmpbrute.txt" },
           { prefix: "v2c", template: "snmpwalk -v2c -c public -On {target} .1 | tee snmp2.txt" },
           { prefix: "v1", template: "snmpwalk -v1 -c public -On {target} .1 | tee snmp1.txt" },
-          { prefix: "snmp-check", template: "snmp-check -c monitor {target} | tee snmp-check.txt" }
+          { prefix: "snmp-check", template: "snmp-check -c public {target} | tee snmp-check.txt" }
         ]
       },
       {
