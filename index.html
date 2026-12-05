@@ -860,6 +860,7 @@ lab</textarea>
         nav: "Password cracking",
         options: [
           { id: "hashcatModule", type: "select", label: "Hash type", choices: [
+            { value: "", label: "Blank / unspecified" },
             { value: "0", label: "MD5 (Hashcat 0 / John raw-md5)" },
             { value: "1000", label: "NTLM (Hashcat 1000 / John NT)" },
             { value: "5600", label: "NTLMv2-SSP / NetNTLMv2 (Hashcat 5600 / John netntlmv2)" },
@@ -877,11 +878,11 @@ lab</textarea>
           { prefix: "unshadow", template: "unshadow passwd shadow > combined_hashes.txt" },
           { prefix: "KeePass password", template: "keepass2john Database.kdbx > keepass.hash" },
           { prefix: "KeePass browse content", template: "kpcli --kdb=Database.kdbx" },
-          { prefix: "john", template: "john --wordlist=/usr/share/wordlists/rockyou.txt --format={johnFormat} hashes.txt" },
-          { prefix: "", template: "john --format={johnFormat} --show hashes.txt" },
+          { prefix: "john", template: "john --wordlist=/usr/share/wordlists/rockyou.txt{johnFormatFlag} hashes.txt" },
+          { prefix: "", template: "john{johnFormatFlag} --show hashes.txt" },
           { prefix: "", template: "cat ~/.john/john.pot" },
-          { prefix: "hashcat", template: "hashcat -m {hashcatModule} hashes.txt /usr/share/wordlists/rockyou.txt{hashcatRuleFlag} --force" },
-          { prefix: "", template: "hashcat --show -m {hashcatModule} hashes.txt" }
+          { prefix: "hashcat", template: "hashcat -m{hashcatModuleFlag} hashes.txt /usr/share/wordlists/rockyou.txt{hashcatRuleFlag} --force" },
+          { prefix: "", template: "hashcat --show -m{hashcatModuleFlag} hashes.txt" }
         ]
       },
       {
@@ -911,6 +912,20 @@ lab</textarea>
         ]
       },
       {
+        id: "imap",
+        title: "IMAP",
+        nav: "IMAP",
+        group: "Protocols",
+        commands: [
+          { prefix: "Connect", template: "nc -nv {target} 143" },
+          { prefix: "Authenticate", template: "a1 LOGIN {user} {password}" },
+          { prefix: "List mailboxes", template: "a2 LIST \"\" \"*\"" },
+          { prefix: "Select mailbox", template: "a3 SELECT \"{mailbox}\"" },
+          { prefix: "Read a message", template: "a4 FETCH {messageId} BODY[TEXT]" },
+          { prefix: "Disconnect", template: "a5 LOGOUT" }
+        ]
+      },
+      {
         id: "ldap",
         title: "LDAP",
         nav: "LDAP",
@@ -918,6 +933,21 @@ lab</textarea>
         commands: [
           { prefix: "Anonymous search", template: "ldapsearch -H ldap://{target}/ -x -b \"{ldapBaseDn}\" \"(objectClass=*)\"" },
           { prefix: "Dump LAPS passwords", template: "nxc ldap {nxcTarget} -u '{user}' -p '{password}' -M laps" }
+        ]
+      },
+      {
+        id: "pop3",
+        title: "POP3",
+        nav: "POP3",
+        group: "Protocols",
+        commands: [
+          { prefix: "Connect", template: "nc -nv {target} 110" },
+          { prefix: "Provide username", template: "USER {user}" },
+          { prefix: "Provide password", template: "PASS {password}" },
+          { prefix: "Mailbox statistics", template: "STAT" },
+          { prefix: "List messages", template: "LIST" },
+          { prefix: "Read a message", template: "RETR #" },
+          { prefix: "Disconnect", template: "QUIT" }
         ]
       },
       {
@@ -1018,6 +1048,15 @@ lab</textarea>
           { template: "ssh {user}@{target}" },
           { template: "ssh -i id_ecdsa -p {port} {user}@{target}" },
           { prefix: "SSH config", template: "cat /etc/ssh/sshd_config" }
+        ]
+      },
+      {
+        id: "whois",
+        title: "WHOIS",
+        nav: "WHOIS",
+        group: "Protocols",
+        commands: [
+          { prefix: "enumerate domain", template: "whois -h {target} -p 43 '{domain}'" },
         ]
       },
       {
@@ -1161,6 +1200,8 @@ lab</textarea>
           { prefix: "Password policy", template: "net accounts" },
           { prefix: "Permission", template: "icacls <path>" },
           { prefix: "Find interesting files", template: "cmd /c dir /s *pass* == *cred* == *vnc* == *config*" },
+          { prefix: "Find credentials", template: "findstr /s /i /n /r \"password passwd username token secret admin login credential api.key user pass key\" ." },
+          { prefix: "Find credentials (PowerShell)", template: "$kw='password|passwd|username|token|secret|admin|login|credential|api[-]?key|user|pass|key'\nGet-ChildItem -Recurse -File -Force -ErrorAction SilentlyContinue |\n  Select-String -Pattern \".{0,50}($kw).{0,50}\" -AllMatches -ErrorAction SilentlyContinue |\n  ForEach-Object {\n    $p=$_.Path; $n=$_.LineNumber\n    $_.Matches | ForEach-Object {\n      \"${p}:${n}:\" + ($_.Value -replace \"(?i)($kw)\", \"`e[31m`$1`e[0m\")\n    }\n  }" },
           { prefix: "Watch-Command", template: ". .\\Watch-Command.ps1" },
           { prefix: "Process snapshot", template: "Get-CimInstance Win32_Process |  Select Name, ProcessId, ParentProcessId, ExecutablePath, CommandLine" },
           { prefix: "Process snapshot with  Watch-Command", template: "Get-CimInstance Win32_Process | Select-Object Name, ProcessId, ParentProcessId, ExecutablePath, CommandLine | Watch-Command -Diff -Cont -Verbose -Seconds 0 -Property ProcessId" },
@@ -1913,8 +1954,10 @@ lab</textarea>
       values.sqlPostgresAuth = sqlAnonymous
         ? ""
         : ` -U '${values.user}'`;
-      values.hashcatModule = optionValue("hashcatModule", "1000");
-      values.johnFormat = JOHN_FORMATS_BY_HASHCAT_MODE[values.hashcatModule] || "NT";
+      values.hashcatModule = optionValue("hashcatModule", "");
+      values.hashcatModuleFlag = values.hashcatModule ? ` ${values.hashcatModule}` : "";
+      values.johnFormat = JOHN_FORMATS_BY_HASHCAT_MODE[values.hashcatModule] || "";
+      values.johnFormatFlag = values.johnFormat ? ` --format=${values.johnFormat}` : "";
       values.hashcatRuleFile = optionValue("hashcatRuleFile", "/usr/share/hashcat/rules/best66.rule").trim() || "/usr/share/hashcat/rules/best66.rule";
       values.hashcatRuleFlag = optionChecked("hashcatUseRule") ? ` -r ${values.hashcatRuleFile}` : "";
       values.smbShare = optionValue("smbShare", "SYSVOL");
